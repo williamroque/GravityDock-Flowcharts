@@ -111,8 +111,8 @@ export class FlowchartRenderNode extends RenderNode {
                 { label: 'Right to Left', value: 'LEFT' }
             ]
         },
-        { name: 'nodeSpacing', type: 'number' as const, defaultValue: 40, min: 0 },
-        { name: 'layerSpacing', type: 'number' as const, defaultValue: 50, min: 0 },
+        { name: 'nodeSpacing', label: 'Node spacing', type: 'style' as const, styleType: 'size' as const, category: 'style' as const, defaultValue: 'theme:com.gravitydock.flowcharts.flowchartNodeSpacing' },
+        { name: 'layerSpacing', label: 'Layer spacing', type: 'style' as const, styleType: 'size' as const, category: 'style' as const, defaultValue: 'theme:com.gravitydock.flowcharts.flowchartLayerSpacing' },
         { name: 'backgroundColor', type: 'style' as const, styleType: 'color' as const, category: 'style' as const, defaultValue: 'theme:com.gravitydock.flowcharts.flowchartBackgroundColor' },
         { name: 'edgeColor', label: 'Edge color', type: 'style' as const, styleType: 'color' as const, category: 'style' as const, defaultValue: 'theme:com.gravitydock.flowcharts.flowchartEdgeColor' }
     ];
@@ -357,15 +357,12 @@ export class FlowchartRenderNode extends RenderNode {
                                 const targetGroupElk = elkNodesMap.get(tgtNode.groupId);
                                 if (targetGroupElk) {
                                     const dummyId = `dummy_in_${e.id}`;
-                                    const sourceElkNode = elkNodesMap.get(actualSourceId);
-                                    const sWidth = sourceElkNode?.width || 100;
-                                    const sHeight = sourceElkNode?.height || 50;
 
                                     if (!targetGroupElk.children) targetGroupElk.children = [];
                                     targetGroupElk.children.push({
                                         id: dummyId,
-                                        width: sWidth,
-                                        height: sHeight,
+                                        width: 1,
+                                        height: 1,
                                         layoutOptions: {
                                             'elk.layered.layering.layerConstraint': 'FIRST',
                                             'elk.spacing.nodeNode': '0',
@@ -378,19 +375,16 @@ export class FlowchartRenderNode extends RenderNode {
                                     cgMeta.dummyInId = dummyId;
                                 }
                             }
-                            if (sourceGroup !== actualSourceId && srcNode?.groupId) {
-                                const sourceGroupElk = elkNodesMap.get(srcNode.groupId);
+                            if (sourceGroup !== actualSourceId) {
+                                const sourceGroupElk = elkNodesMap.get(sourceGroup);
                                 if (sourceGroupElk) {
                                     const dummyId = `dummy_out_${e.id}`;
-                                    const targetElkNode = elkNodesMap.get(actualTargetId);
-                                    const tWidth = targetElkNode?.width || 100;
-                                    const tHeight = targetElkNode?.height || 50;
 
                                     if (!sourceGroupElk.children) sourceGroupElk.children = [];
                                     sourceGroupElk.children.push({
                                         id: dummyId,
-                                        width: tWidth,
-                                        height: tHeight,
+                                        width: 1,
+                                        height: 1,
                                         layoutOptions: {
                                             'elk.layered.layering.layerConstraint': 'LAST',
                                             'elk.spacing.nodeNode': '0',
@@ -556,6 +550,45 @@ export class FlowchartRenderNode extends RenderNode {
             };
 
             shiftLayout(layoutResult);
+
+            const hasGroups = layoutResult.children?.some((c: any) => c.shapeData?.type === 'flowchart-group');
+            if (hasGroups) {
+                try {
+                    const rootOnlyGraph = {
+                        id: 'root',
+                        layoutOptions: graph.layoutOptions,
+                        children: layoutResult.children.map((c: any) => ({
+                            id: c.id,
+                            width: c.width,
+                            height: c.height
+                        })),
+                        edges: rootEdges.map(e => ({
+                            id: e.id,
+                            sources: e.sources,
+                            targets: e.targets,
+                            labels: e.labels
+                        }))
+                    };
+                    const rootLayout = await elk.layout(rootOnlyGraph);
+                    const posMap = new Map<string, { x: number; y: number }>();
+                    (rootLayout.children || []).forEach((c: any) => {
+                        posMap.set(c.id, { x: c.x || 0, y: c.y || 0 });
+                    });
+                    layoutResult.children.forEach((c: any) => {
+                        const pos = posMap.get(c.id);
+                        if (pos) {
+                            c.x = pos.x;
+                            c.y = pos.y;
+                        }
+                    });
+                    layoutResult.edges = rootLayout.edges || [];
+                    layoutResult.width = rootLayout.width;
+                    layoutResult.height = rootLayout.height;
+                } catch (err) {
+                    console.error('ELK Root Re-layout error:', err);
+                }
+            }
+
             extractDummyEdges(layoutResult);
 
             Object.keys(crossGroupEdges).forEach(edgeId => {

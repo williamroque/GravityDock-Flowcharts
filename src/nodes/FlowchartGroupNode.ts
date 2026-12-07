@@ -86,55 +86,7 @@ export class FlowchartGroupNode extends FlowchartShapeNode {
             label: 'Entry Point',
             type: 'select' as const,
             defaultValue: 'automatic',
-            getOptions: (node: any, state: any, evaluator: any) => {
-                const options = [{ label: 'Automatic', value: 'automatic' }];
-                const edges = state.edges;
-                const contentEdge = edges.find((e: any) => e.target === node.id && e.targetHandle === 'Content');
-                if (contentEdge) {
-                    const sourceOutput = evaluator.getOutput(contentEdge.source);
-                    const contentNode = sourceOutput[contentEdge.sourceHandle];
-                    if (contentNode) {
-                        const visited = new Set<any>();
-                        const queue = [contentNode];
-                        const boundingGroupId = contentNode.groupId;
-                        
-                        while (queue.length > 0) {
-                            const curr = queue.shift();
-                            if (!curr || visited.has(curr)) continue;
-                            visited.add(curr);
-                            
-                            if (curr.isEdgeLabel) {
-                                const next = curr.sourceShape || (curr.incoming && curr.incoming[0]);
-                                if (next) queue.push(next);
-                                continue;
-                            }
-                            
-                            if (curr.originalNodeId && curr.originalNodeId !== node.id) {
-                                if (!options.some(opt => opt.value === curr.originalNodeId)) {
-                                    let label = curr.type || 'Node';
-                                    label = label.replace('flowchart-', '');
-                                    label = label.charAt(0).toUpperCase() + label.slice(1);
-                                    if (curr.text) {
-                                        label += ` (${String(curr.text).substring(0, 15)}${String(curr.text).length > 15 ? '...' : ''})`;
-                                    } else if (curr.title) {
-                                        label += ` (${String(curr.title).substring(0, 15)}${String(curr.title).length > 15 ? '...' : ''})`;
-                                    }
-                                    options.push({ label, value: curr.originalNodeId });
-                                }
-                            }
-                            
-                            if (curr.incoming) {
-                                for (const inc of curr.incoming) {
-                                    if (!boundingGroupId || inc.groupId === boundingGroupId) {
-                                        queue.push(inc);
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                return options;
-            }
+            options: [{ label: 'Automatic', value: 'automatic' }]
         }
     ];
 
@@ -270,8 +222,28 @@ export class FlowchartGroupNode extends FlowchartShapeNode {
             groupRoots: contentNode ? [contentNode] : (inputNode ? [inputNode] : [])
         };
 
+        const entryPointOptions: { label: string; value: string }[] = [
+            { label: 'Automatic', value: 'automatic' }
+        ];
+        for (const n of allNodesInGraph) {
+            if (n.originalNodeId && n.originalNodeId !== properties['_nodeId']) {
+                if (!entryPointOptions.some(opt => opt.value === n.originalNodeId)) {
+                    let label = n.type || 'Node';
+                    label = label.replace('flowchart-', '');
+                    label = label.charAt(0).toUpperCase() + label.slice(1);
+                    const rawText = n.text || n.title;
+                    if (rawText) {
+                        const str = String(rawText);
+                        label += ` (${str.substring(0, 15)}${str.length > 15 ? '...' : ''})`;
+                    }
+                    entryPointOptions.push({ label, value: n.originalNodeId });
+                }
+            }
+        }
+
         const result: Record<string, any> = { ...groupShape };
-        result[`Group`] = groupShape;
+        result['Group'] = groupShape;
+        result['__propertyOptions'] = { entryPoint: entryPointOptions };
         return result;
     }
 }

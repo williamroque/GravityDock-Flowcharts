@@ -52,32 +52,30 @@ function collectSectionPoints(sections: any[]): Point[] {
     return pts;
 }
 
-function getSafeExitPoint(edgePts: Point[], dummyRect: NodeRect, isSource: boolean): Point {
-    const cx = dummyRect.x + dummyRect.w / 2;
-    const cy = dummyRect.y + dummyRect.h / 2;
-    if (!edgePts || edgePts.length < 2) return { x: cx, y: cy };
-
-    if (isSource) {
-        // dummyIn - edge STARTS here. Momentum is from p0 to p1.
-        // We must enter from the OPPOSITE side.
-        const p0 = edgePts[0];
-        const p1 = edgePts[1];
-        if (Math.abs(p1.y - p0.y) > Math.abs(p1.x - p0.x)) {
-            return p1.y > p0.y ? { x: p0.x, y: dummyRect.y } : { x: p0.x, y: dummyRect.y + dummyRect.h };
-        } else {
-            return p1.x > p0.x ? { x: dummyRect.x, y: p0.y } : { x: dummyRect.x + dummyRect.w, y: p0.y };
+function getBoundaryPoint(rect: NodeRect, momentum: Point, isSource: boolean): Point {
+    const cx = rect.x + rect.w / 2;
+    const cy = rect.y + rect.h / 2;
+    if (Math.abs(momentum.y) >= Math.abs(momentum.x)) {
+        const goDown = momentum.y >= 0;
+        if (isSource) {
+            return { x: cx, y: goDown ? rect.y + rect.h : rect.y };
         }
-    } else {
-        // dummyOut - edge ENDS here. Momentum is from pPrev to pLast.
-        // We continue out the SAME side.
-        const pLast = edgePts[edgePts.length - 1];
-        const pPrev = edgePts[edgePts.length - 2];
-        if (Math.abs(pLast.y - pPrev.y) > Math.abs(pLast.x - pPrev.x)) {
-            return pLast.y > pPrev.y ? { x: pLast.x, y: dummyRect.y + dummyRect.h } : { x: pLast.x, y: dummyRect.y };
-        } else {
-            return pLast.x > pPrev.x ? { x: dummyRect.x + dummyRect.w, y: pLast.y } : { x: dummyRect.x, y: pLast.y };
-        }
+        return { x: cx, y: goDown ? rect.y : rect.y + rect.h };
     }
+    const goRight = momentum.x >= 0;
+    if (isSource) {
+        return { x: goRight ? rect.x + rect.w : rect.x, y: cy };
+    }
+    return { x: goRight ? rect.x : rect.x + rect.w, y: cy };
+}
+
+function inferMomentum(src: NodeRect, tgt: NodeRect): Point {
+    const dx = (tgt.x + tgt.w / 2) - (src.x + src.w / 2);
+    const dy = (tgt.y + tgt.h / 2) - (src.y + src.h / 2);
+    if (Math.abs(dy) >= Math.abs(dx)) {
+        return { x: 0, y: dy >= 0 ? 1 : -1 };
+    }
+    return { x: dx >= 0 ? 1 : -1, y: 0 };
 }
 
 function smartOrthogonalBridge(p1: Point, p2: Point, srcGroup: NodeRect, tgtGroup: NodeRect, srcInfo: NodeRect, tgtInfo: NodeRect, momentum: Point): { bridge: Point[], hijackedTarget: boolean, hijackedSource: boolean } {
@@ -144,7 +142,12 @@ function smartOrthogonalBridge(p1: Point, p2: Point, srcGroup: NodeRect, tgtGrou
             };
         }
 
-        const midY = (p1.y + p2.y) / 2;
+        const srcExitY = isBottomExit ? srcGroup.y + srcGroup.h : srcGroup.y;
+        const tgtEntryY = isBottomExit ? tgtGroup.y : tgtGroup.y + tgtGroup.h;
+        const hasGroupGap = isBottomExit
+            ? (srcExitY <= tgtEntryY && srcExitY >= p1.y - 0.1 && tgtEntryY <= p2.y + 0.1)
+            : (tgtEntryY <= srcExitY && srcExitY <= p1.y + 0.1 && tgtEntryY >= p2.y - 0.1);
+        const midY = hasGroupGap ? (srcExitY + tgtEntryY) / 2 : (p1.y + p2.y) / 2;
         return { bridge: [p1, { x: p1.x, y: midY }, { x: p2.x, y: midY }, p2], hijackedTarget: false, hijackedSource: false };
 
     } else {
@@ -206,7 +209,12 @@ function smartOrthogonalBridge(p1: Point, p2: Point, srcGroup: NodeRect, tgtGrou
             };
         }
 
-        const midX = (p1.x + p2.x) / 2;
+        const srcExitX = isRightExit ? srcGroup.x + srcGroup.w : srcGroup.x;
+        const tgtEntryX = isRightExit ? tgtGroup.x : tgtGroup.x + tgtGroup.w;
+        const hasGroupGap = isRightExit
+            ? (srcExitX <= tgtEntryX && srcExitX >= p1.x - 0.1 && tgtEntryX <= p2.x + 0.1)
+            : (tgtEntryX <= srcExitX && srcExitX <= p1.x + 0.1 && tgtEntryX >= p2.x - 0.1);
+        const midX = hasGroupGap ? (srcExitX + tgtEntryX) / 2 : (p1.x + p2.x) / 2;
         return { bridge: [p1, { x: midX, y: p1.y }, { x: midX, y: p2.y }, p2], hijackedTarget: false, hijackedSource: false };
     }
 }
@@ -230,25 +238,29 @@ export function computeEdgePaths(
 
         const finalPts: Point[] = [];
 
-        let bridgeStart = { x: srcInfo.x + srcInfo.w / 2, y: srcInfo.y + srcInfo.h / 2 };
-        let bridgeEnd = { x: tgtInfo.x + tgtInfo.w / 2, y: tgtInfo.y + tgtInfo.h / 2 };
+        const rootPts = edge.sections && edge.sections.length > 0 ? collectSectionPoints(edge.sections) : [];
 
-        let bridgeStartMomentum = { x: 0, y: 1 }; // default DOWN
+        let bridgeStartMomentum = inferMomentum(srcGroupInfo, tgtGroupInfo);
+        let bridgeStart = getBoundaryPoint(srcInfo, bridgeStartMomentum, true);
+        let bridgeEnd = getBoundaryPoint(tgtInfo, bridgeStartMomentum, false);
+
         let outPts: Point[] = [];
-
         if (cgMeta.outSections && cgMeta.outSections.length > 0) {
             outPts = collectSectionPoints(cgMeta.outSections);
             if (outPts.length > 0) {
                 if (outPts.length > 1) {
                     const pLast = outPts[outPts.length - 1];
                     const pPrev = outPts[outPts.length - 2];
-                    bridgeStartMomentum = { x: pLast.x - pPrev.x, y: pLast.y - pPrev.y };
+                    if (Math.abs(pLast.x - pPrev.x) > 0.1 || Math.abs(pLast.y - pPrev.y) > 0.1) {
+                        bridgeStartMomentum = { x: pLast.x - pPrev.x, y: pLast.y - pPrev.y };
+                    }
                 }
-                if (cgMeta.dummyOutRect) {
-                    bridgeStart = getSafeExitPoint(outPts, cgMeta.dummyOutRect, false);
-                } else {
-                    bridgeStart = outPts[outPts.length - 1];
-                }
+                bridgeStart = outPts[outPts.length - 1];
+            }
+        } else if (rootPts.length > 0) {
+            bridgeStart = rootPts[0];
+            if (rootPts.length > 1 && (Math.abs(rootPts[1].x - rootPts[0].x) > 0.1 || Math.abs(rootPts[1].y - rootPts[0].y) > 0.1)) {
+                bridgeStartMomentum = { x: rootPts[1].x - rootPts[0].x, y: rootPts[1].y - rootPts[0].y };
             }
         }
 
@@ -256,12 +268,12 @@ export function computeEdgePaths(
         if (cgMeta.inSections && cgMeta.inSections.length > 0) {
             inPts = collectSectionPoints(cgMeta.inSections);
             if (inPts.length > 0) {
-                if (cgMeta.dummyInRect) {
-                    bridgeEnd = getSafeExitPoint(inPts, cgMeta.dummyInRect, true);
-                } else {
-                    bridgeEnd = inPts[0];
-                }
+                bridgeEnd = inPts[0];
             }
+        } else if (rootPts.length > 0) {
+            bridgeEnd = rootPts[rootPts.length - 1];
+        } else {
+            bridgeEnd = getBoundaryPoint(tgtInfo, bridgeStartMomentum, false);
         }
 
         const { bridge, hijackedTarget, hijackedSource } = smartOrthogonalBridge(bridgeStart, bridgeEnd, srcGroupInfo, tgtGroupInfo, srcInfo, tgtInfo, bridgeStartMomentum);

@@ -52,7 +52,9 @@ gravityDock.registerThemeSections([
             { key: 'flowchartBackgroundColor', label: 'Background color', type: 'color', defaultValue: '#00000000', section: 'Flowchart: General' },
             { key: 'flowchartEdgeColor', label: 'Edge color', type: 'color', defaultValue: '#f7eee2', section: 'Flowchart: General' },
             { key: 'flowchartBorderWidth', label: 'Border width', type: 'number', defaultValue: '2', section: 'Flowchart: General' },
-            { key: 'flowchartNodePadding', label: 'Node padding', type: 'number', defaultValue: '10', section: 'Flowchart: General' }
+            { key: 'flowchartNodePadding', label: 'Node padding', type: 'number', defaultValue: '10', section: 'Flowchart: General' },
+            { key: 'flowchartNodeSpacing', label: 'Node spacing', type: 'number', defaultValue: '40', section: 'Flowchart: General' },
+            { key: 'flowchartLayerSpacing', label: 'Layer spacing', type: 'number', defaultValue: '50', section: 'Flowchart: General' }
         ]
     },
     {
