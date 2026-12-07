@@ -75,6 +75,23 @@ function estimateLabelDimensions(text: string, fontSize: number, padding: number
     return { width, height };
 }
 
+function getGroupTitleMetrics(shapeData: any): {
+    lines: string[];
+    fontSize: number;
+    padding: number;
+    width: number;
+    height: number;
+} {
+    const lines = String(shapeData.title || '').split(/\n|\\n/);
+    const fontSize = parseFloat(String(shapeData.titleFontSize)) || 14;
+    const parsedPadding = parseFloat(String(shapeData.titlePadding));
+    const padding = !isNaN(parsedPadding) ? parsedPadding : 4;
+    const maxChars = Math.max(...lines.map(l => l.length), 0);
+    const width = Math.max(24, maxChars * fontSize * 0.62 + padding * 2 + 8);
+    const height = lines.length * fontSize * 1.2 + padding * 2;
+    return { lines, fontSize, padding, width, height };
+}
+
 export class FlowchartRenderNode extends RenderNode {
     readonly typeId = 'flowchart-render';
     readonly displayName = 'Flowchart';
@@ -237,10 +254,12 @@ export class FlowchartRenderNode extends RenderNode {
 
                 if (n.title) {
                     const pos = n.titlePosition || 'top-center';
-                    if (pos.includes('top')) topPad += 35;
-                    else if (pos.includes('bottom')) bottomPad += 35;
-                    else if (pos.includes('left')) leftPad += 35;
-                    else if (pos.includes('right')) rightPad += 35;
+                    const titleMetrics = getGroupTitleMetrics(n);
+                    const titleExtraPad = Math.max(35, titleMetrics.height + 10);
+                    if (pos.includes('top')) topPad += titleExtraPad;
+                    else if (pos.includes('bottom')) bottomPad += titleExtraPad;
+                    else if (pos.includes('left')) leftPad += titleExtraPad;
+                    else if (pos.includes('right')) rightPad += titleExtraPad;
                 }
 
                 const layoutOptions: Record<string, string> = {
@@ -722,21 +741,46 @@ export class FlowchartRenderNode extends RenderNode {
                     svg += `<rect width="${w}" height="${h}" rx="${rx}" ry="${rx}" ${fillAttrs} ${strokeAttrs} stroke-width="${strokeWidth}"${dashAttr} />`;
                     
                     if (shapeData.title) {
+                        const titleMetrics = getGroupTitleMetrics(shapeData);
                         const titleColorParsed = parseSvgColor(shapeData.titleColor, shapeData.textColor || '#f7eee2');
                         const textColor = titleColorParsed.color === 'none' ? '#f7eee2' : titleColorParsed.color;
                         const titleOpacityAttr = (titleColorParsed.opacity !== undefined && titleColorParsed.opacity < 1)
                             ? ` fill-opacity="${titleColorParsed.opacity}"`
                             : '';
-                        const fontSize = parseFloat(String(shapeData.titleFontSize)) || 14;
-                        const titleLines = String(shapeData.title || '').split('\\n');
-                        
-                        const tx = w / 2;
-                        const ty = 14;
-                        
-                        svg += `<text x="${tx}" y="${ty + 4}" text-anchor="middle" dominant-baseline="hanging" fill="${textColor}"${titleOpacityAttr} font-size="${fontSize}px" font-weight="bold">`;
-                        titleLines.forEach((line, i) => {
-                            const dy = i === 0 ? '0em' : '1.2em';
-                            svg += `<tspan x="${tx}" dy="${dy}">${line}</tspan>`;
+
+                        const parsedBorderWidth = parseFloat(String(shapeData.titleBorderWidth));
+                        const titleBorderWidth = !isNaN(parsedBorderWidth) ? parsedBorderWidth : 0;
+                        const parsedBorderRadius = parseFloat(String(shapeData.titleBorderRadius));
+                        const titleBorderRadius = !isNaN(parsedBorderRadius) ? parsedBorderRadius : 4;
+
+                        const titleFillAttrs = getSvgFillAttributes(shapeData.titleBackgroundColor, 'none');
+                        const titleStrokeAttrs = getSvgStrokeAttributes(
+                            shapeData.titleBorderColor,
+                            titleBorderWidth > 0 ? 'solid' : 'none',
+                            'none'
+                        );
+
+                        const pos = shapeData.titlePosition || 'top-center';
+                        const margin = 8;
+                        const boxY = pos.includes('bottom')
+                            ? h - margin - titleMetrics.height
+                            : margin;
+                        const boxX = pos.includes('left')
+                            ? margin
+                            : pos.includes('right')
+                                ? w - margin - titleMetrics.width
+                                : (w - titleMetrics.width) / 2;
+
+                        svg += `<rect x="${boxX}" y="${boxY}" width="${titleMetrics.width}" height="${titleMetrics.height}" rx="${titleBorderRadius}" ry="${titleBorderRadius}" ${titleFillAttrs} ${titleStrokeAttrs} stroke-width="${titleBorderWidth}" />`;
+
+                        const lineHeight = 1.2;
+                        const textX = boxX + titleMetrics.width / 2;
+                        const textY = boxY + titleMetrics.height / 2;
+
+                        svg += `<text x="${textX}" y="${textY}" text-anchor="middle" dominant-baseline="middle" fill="${textColor}"${titleOpacityAttr} font-size="${titleMetrics.fontSize}px" font-weight="bold">`;
+                        titleMetrics.lines.forEach((line, i) => {
+                            const dy = i === 0 ? `-${(titleMetrics.lines.length - 1) * lineHeight / 2}em` : `${lineHeight}em`;
+                            svg += `<tspan x="${textX}" dy="${dy}">${line}</tspan>`;
                         });
                         svg += `</text>`;
                     }
