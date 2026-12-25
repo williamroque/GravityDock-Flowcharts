@@ -5,5 +5,8 @@
   "description": "Standard flowchart nodes and rendering capabilities.",
   "main": "dist/index.js",
   "renderer": "dist/renderer.js",
-  "permissions": []
+  "permissions": [],
+  "author": "Gravity Dock",
+  "license": "MIT",
+  "minAppVersion": "1.1.0"
 }
