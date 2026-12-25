@@ -3,15 +3,16 @@
   "version": "1.0.0",
   "main": "dist/index.js",
   "scripts": {
-    "build": "esbuild src/index.ts --bundle --outfile=dist/index.js --platform=browser",
-    "build:gdpkg": "npm run build && node scripts/build-gdpkg.js"
+    "dev": "gravity dev",
+    "build": "gravity build",
+    "build:gdpkg": "gravity build",
+    "validate": "gravity validate"
   },
   "devDependencies": {
-    "@gravitydock/types": "^1.6.0",
+    "@gravitydock/types": "^1.7.0",
     "@types/react": "^18.0.0",
-    "adm-zip": "^0.6.1",
-    "esbuild": "^0.28.2",
-    "typescript": "^5.0.0"
+    "typescript": "^5.0.0",
+    "@gravitydock/cli": "^1.0.0"
   },
   "dependencies": {
     "elkjs": "^0.12.0"
