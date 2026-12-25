@@ -5,6 +5,7 @@ import { dynamicFlowchartInputs, dynamicFlowchartOutputs } from './portHelpers';
 export class FlowchartParallelogramNode extends FlowchartShapeNode {
     readonly typeId = 'flowchart-parallelogram';
     readonly displayName = 'Parallelogram';
+    readonly description = 'Creates a parallelogram-shaped flowchart node typically used for input or output steps.';
     readonly inputs: InputDefinition[] = [];
     readonly outputs: OutputDefinition[] = [];
     readonly properties = [

@@ -4,6 +4,7 @@ import type { InputDefinition, OutputDefinition } from '@gravitydock/types';
 export class FlowchartCombineNode extends FlowchartShapeNode {
     readonly typeId = 'flowchart-combine';
     readonly displayName = 'Combine Branches';
+    readonly description = 'Merges multiple flowchart branches into a single combined output connection.';
     readonly inputs: InputDefinition[] = [];
     readonly outputs: OutputDefinition[] = [
         { name: 'Combined', outputType: 'flowchart' }

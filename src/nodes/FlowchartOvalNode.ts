@@ -5,6 +5,7 @@ import { dynamicFlowchartInputs, dynamicFlowchartOutputs } from './portHelpers';
 export class FlowchartOvalNode extends FlowchartShapeNode {
     readonly typeId = 'flowchart-oval';
     readonly displayName = 'Oval';
+    readonly description = 'Creates an oval-shaped flowchart node typically used for start and end steps.';
     readonly inputs: InputDefinition[] = [];
     readonly outputs: OutputDefinition[] = [];
     readonly properties = [

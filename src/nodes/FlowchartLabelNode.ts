@@ -5,6 +5,7 @@ import { dynamicFlowchartInputs, dynamicFlowchartOutputs } from './portHelpers';
 export class FlowchartLabelNode extends FlowchartShapeNode {
     readonly typeId = 'flowchart-label';
     readonly displayName = 'Label';
+    readonly description = 'Attaches a styled text label to a flowchart edge connecting two shapes.';
     readonly inputs: InputDefinition[] = [];
     readonly outputs: OutputDefinition[] = [];
     readonly properties = [

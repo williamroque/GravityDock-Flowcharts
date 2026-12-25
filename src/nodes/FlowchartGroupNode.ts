@@ -4,6 +4,7 @@ import { FlowchartShapeNode } from './FlowchartShapeNode';
 export class FlowchartGroupNode extends FlowchartShapeNode {
     readonly typeId = 'flowchart-group';
     readonly displayName = 'Group';
+    readonly description = 'Groups connected flowchart nodes inside a titled container with optional layout overrides.';
     readonly inputs: InputDefinition[] = [
         { name: 'Content', acceptsType: 'flowchart' },
         { name: 'Input', acceptsType: 'flowchart' }

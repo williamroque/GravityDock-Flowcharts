@@ -95,6 +95,7 @@ function getGroupTitleMetrics(shapeData: any): {
 export class FlowchartRenderNode extends RenderNode {
     readonly typeId = 'flowchart-render';
     readonly displayName = 'Flowchart';
+    readonly description = 'Lays out connected flowchart nodes with ELK and renders them as an SVG diagram.';
     readonly category = FlowchartCategory;
     readonly visible = true;
     readonly dynamicInputs = { baseName: 'Node', acceptsType: 'flowchart' };

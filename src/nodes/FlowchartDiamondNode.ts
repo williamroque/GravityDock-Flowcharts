@@ -5,6 +5,7 @@ import { dynamicFlowchartInputs, dynamicFlowchartOutputs } from './portHelpers';
 export class FlowchartDiamondNode extends FlowchartShapeNode {
     readonly typeId = 'flowchart-diamond';
     readonly displayName = 'Diamond';
+    readonly description = 'Creates a diamond-shaped flowchart node typically used for decisions.';
     readonly inputs: InputDefinition[] = [];
     readonly outputs: OutputDefinition[] = [];
     readonly properties = [

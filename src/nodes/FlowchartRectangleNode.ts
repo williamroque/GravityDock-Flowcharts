@@ -5,6 +5,7 @@ import { dynamicFlowchartInputs, dynamicFlowchartOutputs } from './portHelpers';
 export class FlowchartRectangleNode extends FlowchartShapeNode {
     readonly typeId = 'flowchart-rectangle';
     readonly displayName = 'Rectangle';
+    readonly description = 'Creates a rectangular flowchart node typically used for process steps.';
     readonly inputs: InputDefinition[] = [];
     readonly outputs: OutputDefinition[] = [];
     readonly properties = [
